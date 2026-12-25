@@ -3,11 +3,11 @@
 [![Build Wear Hat, Mask & Glasses Together](https://github.com/Yuskay0/Wear-Hat-Mask-Glasses-Together-GTA-VI/actions/workflows/build.yml/badge.svg)](https://github.com/Yuskay0/Wear-Hat-Mask-Glasses-Together-GTA-VI/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![C++20](https://img.shields.io/badge/C%2B%2B20-x86__64--pc--windows--msvc-orange.svg)](src/hat_mask_combo.cpp)
-[![LibertyCity.ru](https://img.shields.io/badge/LibertyCity.ru-GTA%20VI%20Mods-2ea44f.svg)](https://libertycity.ru/user/Yuskay0/)
+[![LibertyCity](https://img.shields.io/badge/LibertyCity-GTA%20VI%20Mods-2ea44f.svg)](https://libertycity.net/files/gta-6/251448-wear-hat-mask-glasses-together.html)
 
 Mod for **GTA VI (build 1.0.2.1 · VODKA / VISE)** that lets you wear a hat/cap, a balaclava/mask/bandana, glasses, and headphones at the same time — the game won't automatically strip your other accessories anymore.
 
-> Also featured on **[LibertyCity.ru](https://libertycity.ru/files/gta-6/)**. Author on LibertyCity: **[Yuskay0](https://libertycity.ru/user/Yuskay0/)**. Source code and the latest releases are always available here on GitHub.
+> Also featured on **[LibertyCity](https://libertycity.net/files/gta-6/251448-wear-hat-mask-glasses-together.html)**. Author on LibertyCity: **[Yuskay0](https://libertycity.ru/user/Yuskay0/)**. Source code and the latest releases are always available here on GitHub.
 
 ![Wear Hat, Mask & Glasses Together](assets/cover.jpg)
 
@@ -29,7 +29,7 @@ In `hat_mask_combo.toml` you can toggle individual combos on or off (`allow_hat_
 
 Мод для **GTA VI (билд 1.0.2.1 · VODKA / VISE)**, который позволяет надевать кепку/шляпу, балаклаву/маску/бандану, очки и наушники одновременно — игра больше не снимает остальные аксессуары сама.
 
-> Мод также опубликован на моддинг-площадке **[LibertyCity.ru](https://libertycity.ru/files/gta-6/)**. Автор на LibertyCity: **[Yuskay0](https://libertycity.ru/user/Yuskay0/)**. Исходный код и свежие сборки всегда выходят здесь на GitHub.
+> Мод также опубликован на моддинг-площадке **[LibertyCity](https://libertycity.net/files/gta-6/251448-wear-hat-mask-glasses-together.html)**. Автор на LibertyCity: **[Yuskay0](https://libertycity.ru/user/Yuskay0/)**. Исходный код и свежие сборки всегда выходят здесь на GitHub.
 
 Просто надеваете всё как обычно через колесо предметов или гардероб. Обычная замена при этом работает как надо: новая кепка заменяет старую, новая маска — старую, а одежда и причёски никак не затрагиваются.
 
