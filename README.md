@@ -9,7 +9,7 @@ A lightweight, zero-dependency C++20 ASI plugin for **GTA VI (PC / Build 1.0.2.1
 ## Features / Возможности
 
 **English:**
-- Works **automatically out of the box** — no hotkeys, no sound beeps
+- Works **automatically out of the box** — no hotkeys required
 - Combine **Balaclava / Ski Mask / Bandana + Glasses + Hat / Cap / Helmet + Headphones** simultaneously via the Items Wheel or Wardrobe
 - Preserves normal **same-slot replacement** (a new Hat still replaces your old Hat, a new Mask replaces your old Mask, new Glasses replace old Glasses, etc.)
 - Regular clothes, hair, beards, and full outfits remain **100% untouched**
@@ -17,7 +17,7 @@ A lightweight, zero-dependency C++20 ASI plugin for **GTA VI (PC / Build 1.0.2.1
 - Zero external runtime dependencies (`/MT` static CRT)
 
 **Русский:**
-- Работает **автоматически** сразу после запуска — без хоткеев и без писка
+- Работает **автоматически** сразу после запуска — без хоткеев и лишних действий
 - Можно одновременно надевать **балаклаву / лыжную маску / бандану + очки + кепку / шляпу / шлем + наушники** через колесо предметов или гардероб
 - Обычная **замена внутри одного слота** сохранена (новая кепка заменяет старую, новая маска — старую, очки — старые и т.д.)
 - Обычная одежда, причёски, бороды и костюмы **никак не затрагиваются**
@@ -30,7 +30,7 @@ A lightweight, zero-dependency C++20 ASI plugin for **GTA VI (PC / Build 1.0.2.1
 
 ## Installation / Установка
 
-1. Download the latest archive from [Releases](../../releases) (`WearHatMaskGlassesTogether_GTA6_v1.0.0.zip`).
+1. Download the latest archive from [Releases](../../releases).
 2. Extract `hat_mask_combo.asi` and `hat_mask_combo.toml` into your VODKA / larp `mods\` folder (usually `%LOCALAPPDATA%\VODKA\mods\`).
 3. Launch GTA VI and equip your hat, glasses, mask, and headphones together!
 

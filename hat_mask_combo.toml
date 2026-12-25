@@ -1,6 +1,5 @@
 # Wear Hat, Mask & Glasses Together — GTA VI (Build 1.0.2.1)
 # Drop hat_mask_combo.asi and hat_mask_combo.toml into VODKA/mods/
-# Works automatically by default — no hotkeys and no sound beeps!
 
 enabled = true
 
