@@ -1,0 +1,20 @@
+# Wear Hat, Mask & Glasses Together — GTA VI (Build 1.0.2.1)
+# Drop hat_mask_combo.asi and hat_mask_combo.toml into VODKA/mods/
+# Works automatically by default — no hotkeys and no sound beeps!
+
+enabled = true
+
+# Allow wearing Hats / Caps / Beanies / Helmets together with Masks / Balaclavas / Bandanas
+allow_hat_with_mask = true
+
+# Allow wearing Glasses / Shades / Goggles together with Masks / Balaclavas / Bandanas
+allow_glasses_with_mask = true
+
+# Allow wearing Hats / Helmets together with Glasses / Shades / Goggles
+allow_hat_with_glasses = true
+
+# Allow wearing Headphones together with Hats, Masks, and Glasses
+allow_headphones_combo = true
+
+# Write diagnostic info to hat_mask_combo.log
+debug_log = false
