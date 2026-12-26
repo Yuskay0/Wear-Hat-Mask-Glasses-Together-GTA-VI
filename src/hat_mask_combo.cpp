@@ -45,9 +45,6 @@ struct PatchedSlot {
     uint32_t origValue;
 };
 
-// Verified GTA VI build 1.0.2.1 item hash used to confirm the clothing DB finished loading
-static constexpr uint32_t kSeedCheckItemHash = 0xE05B6C78u; // 1-hole ski mask
-
 HMODULE g_self = nullptr;
 std::wstring g_dir;
 Config g_cfg;
@@ -58,7 +55,10 @@ std::atomic<bool> g_stopping{false};
 std::atomic<int> g_logCount{0};
 HANDLE g_thread = nullptr;
 
+std::mutex g_patchMtx;
 std::vector<PatchedSlot> g_patches;
+CategoryConflictEntry* g_patchedTable = nullptr;
+uint16_t g_patchedCount = 0;
 
 using GetItemMetaFn  = const uint8_t*(*)(uint32_t zero, uint32_t itemHash);
 using GetVarCatFn    = void(*)(uint32_t* outCat, uint32_t zero, uint32_t itemHash, uint32_t varHash);
@@ -190,71 +190,108 @@ void RestoreSlotPtr(uint32_t* ptr, uint32_t origValue) {
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
+int PatchTableUnderSeh(CategoryConflictEntry* table, uint16_t count,
+                       std::vector<PatchedSlot>& outPatches,
+                       int& patchedEntries, int& countHatMask,
+                       int& countMaskGlasses, int& countHatGlasses, int& countHeadphones) {
+    int patchedTotal = 0;
+    __try {
+        for (uint16_t i = 0; i < count; ++i) {
+            auto& e = table[i];
+            HeadSlot srcSlot = ClassifyCategory(e.categoryHash);
+            if (srcSlot == HeadSlot::None || !e.conflictsData || e.conflictsCount > 4096) continue;
+
+            int entryCleared = 0;
+            for (uint32_t j = 0; j < e.conflictsCount; ++j) {
+                uint32_t targetCat = e.conflictsData[j];
+                if (targetCat == 0) continue;
+                HeadSlot dstSlot = ClassifyCategory(targetCat);
+                if (!ShouldClearConflict(srcSlot, dstSlot)) continue;
+
+                outPatches.push_back({&e.conflictsData[j], targetCat});
+                e.conflictsData[j] = 0; // AddConflictingCategories (0x142778000) skips 0 cleanly
+                ++patchedTotal;
+                ++entryCleared;
+
+                HeadSlot lo = srcSlot, hi = dstSlot;
+                if (static_cast<uint8_t>(lo) > static_cast<uint8_t>(hi)) std::swap(lo, hi);
+                if (lo == HeadSlot::Hat && hi == HeadSlot::Mask)         ++countHatMask;
+                else if (lo == HeadSlot::Mask && hi == HeadSlot::Glasses) ++countMaskGlasses;
+                else if (lo == HeadSlot::Hat && hi == HeadSlot::Glasses)  ++countHatGlasses;
+                else if (hi == HeadSlot::Headphones)                      ++countHeadphones;
+            }
+
+            if (entryCleared > 0) {
+                ++patchedEntries;
+                if (g_cfg.debug_log) {
+                    g_log.Printf("  cat 0x%08X (%s): cleared %d / %u conflicts",
+                        e.categoryHash, SlotName(srcSlot), entryCleared, e.conflictsCount);
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+    return patchedTotal;
+}
+
 bool PatchCategoryConflictTable() {
+    std::lock_guard<std::mutex> lock(g_patchMtx);
     CategoryConflictEntry* table = nullptr;
     uint16_t count = 0;
     if (!ReadTableHeader(table, count)) return false;
 
-    // Confirm item metadata DB is initialized too before patching
-    if (QueryItemCategory(kSeedCheckItemHash) == 0) return false;
-
-    g_log.Printf("category conflict table ready: ptr=0x%llX count=%u",
-        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(table)),
-        static_cast<unsigned>(count));
-
-    int patchedTotal = 0;
-    int patchedEntries = 0;
-    int countHatMask = 0, countMaskGlasses = 0, countHatGlasses = 0, countHeadphones = 0;
-
-    for (uint16_t i = 0; i < count; ++i) {
-        auto& e = table[i];
-        HeadSlot srcSlot = ClassifyCategory(e.categoryHash);
-        if (srcSlot == HeadSlot::None || !e.conflictsData) continue;
-
-        int entryCleared = 0;
-        for (uint32_t j = 0; j < e.conflictsCount; ++j) {
-            uint32_t targetCat = e.conflictsData[j];
-            if (targetCat == 0) continue;
-            HeadSlot dstSlot = ClassifyCategory(targetCat);
-            if (!ShouldClearConflict(srcSlot, dstSlot)) continue;
-
-            g_patches.push_back({&e.conflictsData[j], targetCat});
-            e.conflictsData[j] = 0; // AddConflictingCategories (0x142778000) skips 0 cleanly
-            ++patchedTotal;
-            ++entryCleared;
-
-            HeadSlot lo = srcSlot, hi = dstSlot;
-            if (static_cast<uint8_t>(lo) > static_cast<uint8_t>(hi)) std::swap(lo, hi);
-            if (lo == HeadSlot::Hat && hi == HeadSlot::Mask)         ++countHatMask;
-            else if (lo == HeadSlot::Mask && hi == HeadSlot::Glasses) ++countMaskGlasses;
-            else if (lo == HeadSlot::Hat && hi == HeadSlot::Glasses)  ++countHatGlasses;
-            else if (hi == HeadSlot::Headphones)                      ++countHeadphones;
-        }
-
-        if (entryCleared > 0) {
-            ++patchedEntries;
-            if (g_cfg.debug_log) {
-                g_log.Printf("  cat 0x%08X (%s): cleared %d / %u conflicts",
-                    e.categoryHash, SlotName(srcSlot), entryCleared, e.conflictsCount);
-            }
-        }
+    // Already patched this exact table instance
+    if (g_patchedTable == table && g_patchedCount == count && !g_patches.empty()) {
+        return true;
     }
 
-    g_log.Printf("patched %d cross-slot conflicts across %d head categories (Hat<->Mask=%d, Mask<->Glasses=%d, Hat<->Glasses=%d, Headphones=%d)",
+    // If the game rebuilt/reloaded the table at a new address, drop stale patch pointers
+    if (g_patchedTable != nullptr && (g_patchedTable != table || g_patchedCount != count)) {
+        g_log.Printf("category conflict table reloaded (old=0x%llX/%u -> new=0x%llX/%u), re-patching...",
+            static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(g_patchedTable)),
+            static_cast<unsigned>(g_patchedCount),
+            static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(table)),
+            static_cast<unsigned>(count));
+        g_patches.clear();
+        g_patchedTable = nullptr;
+        g_patchedCount = 0;
+    }
+
+    int patchedEntries = 0;
+    int countHatMask = 0, countMaskGlasses = 0, countHatGlasses = 0, countHeadphones = 0;
+    int patchedTotal = PatchTableUnderSeh(table, count, g_patches,
+        patchedEntries, countHatMask, countMaskGlasses, countHatGlasses, countHeadphones);
+    if (patchedTotal <= 0) {
+        if (patchedTotal < 0) g_patches.clear();
+        return false;
+    }
+
+    g_patchedTable = table;
+    g_patchedCount = count;
+    g_log.Printf("category conflict table patched: ptr=0x%llX count=%u -> cleared %d conflicts across %d head categories (Hat<->Mask=%d, Mask<->Glasses=%d, Hat<->Glasses=%d, Headphones=%d)",
+        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(table)),
+        static_cast<unsigned>(count),
         patchedTotal, patchedEntries, countHatMask, countMaskGlasses, countHatGlasses, countHeadphones);
-    return patchedTotal > 0;
+    return true;
 }
 
 void RestoreCategoryConflictTable() {
+    std::lock_guard<std::mutex> lock(g_patchMtx);
     for (const auto& p : g_patches) {
         RestoreSlotPtr(p.ptr, p.origValue);
     }
     g_patches.clear();
+    g_patchedTable = nullptr;
+    g_patchedCount = 0;
 }
 
 // Optional diagnostic logger / secondary tag-rule safeguard on IsItemCompatible (RVA 0x02776EA0)
 uint8_t DetourIsCompatible(uint32_t existingItemHash, uint32_t existingVarHash,
                            const HashSetU32* blocked, uint32_t newCatHash, uint8_t flag) {
+    if (g_cfg.enabled && g_patchedTable == nullptr) {
+        PatchCategoryConflictTable();
+    }
     uint8_t orig = g_origIsCompatible(existingItemHash, existingVarHash, blocked, newCatHash, flag);
     if (!g_cfg.enabled || orig != 0) return orig;
 
@@ -292,7 +329,7 @@ void LoadConfig() {
 DWORD WINAPI InitThread(LPVOID) {
     LoadConfig();
     g_log.Open(g_dir + L"\\hat_mask_combo.log", true);
-    g_log.Printf("Hat + Mask + Glasses Combo v1.3.0 loaded (enabled=%d, hat+mask=%d, glasses+mask=%d, hat+glasses=%d, headphones=%d, debug=%d)",
+    g_log.Printf("Hat + Mask + Glasses Combo v1.3.1 loaded (enabled=%d, hat+mask=%d, glasses+mask=%d, hat+glasses=%d, headphones=%d, debug=%d)",
         g_cfg.enabled, g_cfg.allow_hat_with_mask, g_cfg.allow_glasses_with_mask,
         g_cfg.allow_hat_with_glasses, g_cfg.allow_headphones_combo, g_cfg.debug_log);
 
@@ -317,23 +354,21 @@ DWORD WINAPI InitThread(LPVOID) {
                         reinterpret_cast<void*>(&DetourIsCompatible), &g_origIsCompatible, &g_log, "IsItemCompatible");
     }
 
-    // Wait for category conflict table & item database to finish loading in-game
-    bool patched = false;
-    for (int i = 0; i < 600 && !g_stopping.load(); ++i) {
+    // Keep watching until the category conflict table loads (no premature timeout if the user
+    // stays in the main menu or save load takes longer than 2.5 minutes) and re-patch if reloaded.
+    bool loggedReady = false;
+    while (!g_stopping.load()) {
         if (PatchCategoryConflictTable()) {
-            patched = true;
-            break;
+            if (!loggedReady) {
+                loggedReady = true;
+                g_log.Printf("ready! Hat + Mask + Glasses Combo is active automatically (no hotkeys, no beeps).");
+                if (!g_cfg.debug_log) g_log.SetEnabled(false);
+            }
+            Sleep(2000);
+        } else {
+            Sleep(500);
         }
-        Sleep(250);
     }
-
-    if (!patched) {
-        g_log.Printf("WARN: timed out waiting for category conflict table to load");
-    } else {
-        g_log.Printf("ready! Hat + Mask + Glasses Combo is active automatically (no hotkeys, no beeps).");
-    }
-
-    if (!g_cfg.debug_log) g_log.SetEnabled(false);
     return 0;
 }
 
